@@ -1,0 +1,34 @@
+[project]
+name = "exollm"
+authors = [
+  { name="Your Name", email="your.email@example.com" },
+]
+description = "QLoRa on Appertus 7B"
+# Relative path to the README.md file
+readme = "README.md"
+# Pin for an analysis (== or ~= for patching) and minimal for a package (>=)
+requires-python = "~=3.13.0"
+# Relative path to the license file
+license.file = "LICENSE"
+# Use git tags for versioning
+dynamic = ["version"]
+
+dependencies = [
+    "bitsandbytes~=0.49.2",
+    "datasets~=4.6.1",
+    "peft~=0.18.1",
+    "torch~=2.10.0",
+    "transformers~=5.2.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/exollm"]
+
+[build-system]
+# Require hatch-vcs alongside hatchling to enable Git tag versioning
+requires = ["hatchling", "hatch-vcs"]
+build-backend = "hatchling.build"
+
+# Use the git version to set the version of the package
+[tool.hatch.version]
+source = "vcs"
