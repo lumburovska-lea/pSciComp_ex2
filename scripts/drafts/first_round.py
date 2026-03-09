@@ -1,7 +1,17 @@
+# The operating system interface is imported for environment variable access.
 import os
+
+# The JSON serialization library is imported for configuration parsing.
 import json
+
+# The PyTorch framework is imported for tensor operations and execution.
 import torch
+
+# The Path object is imported for filesystem path manipulations.
 from pathlib import Path
+
+# Required components from the transformer architecture library are
+# imported.
 from transformers import (
     AutoTokenizer,
     AutoModelForCausalLM,
@@ -12,12 +22,14 @@ from transformers import (
     TrainerCallback,
 )
 
+# Parameter-efficient fine-tuning components are imported.
 from peft import (
     LoraConfig,
     get_peft_model,
     prepare_model_for_kbit_training,
 )
 
+# The dataset ingestion function is imported.
 from datasets import load_dataset
 
 # The specific caching directory is extracted from the OS environment.
@@ -101,14 +113,15 @@ lora_config = LoraConfig(
 # LoRA adapters are injected into the quantized base model.
 kb_model = get_peft_model(kb_model, lora_config)
 
-# The directory containing the text data is instantiated as a Path.
+# The directory containing the Parquet data is instantiated as a Path.
 # It is prioritized from the environment, falling back to config.
 DATA_DIR = Path(os.environ.get("DATA_DIR", data_cfg["data_dir"]))
 
-# The raw text dataset is loaded from the specified directory.
+# The columnar Parquet dataset is loaded from the specified directory.
+# The format identifier is strictly set to "parquet".
 raw_dataset = load_dataset(
-    "text",
-    data_files=str(DATA_DIR / "*.txt"),
+    "parquet",
+    data_files=str(DATA_DIR / "*.parquet"),
     split="train",
     cache_dir=HF_CACHE_DIR
 )
@@ -118,7 +131,6 @@ cleaned = raw_dataset.filter(
     lambda x: len(x['text'].strip()) > 0
 )
 
-
 # A tokenization function applying sequence truncation is defined.
 def tokenize_fn(example, tokenizer):
     return tokenizer(
@@ -126,7 +138,6 @@ def tokenize_fn(example, tokenizer):
         truncation=True,
         max_length=data_cfg["max_length"],
     )
-
 
 # The tokenization function is mapped across the dataset in batches.
 tokenized_dataset = cleaned.map(
@@ -175,7 +186,6 @@ data_collator = DataCollatorForLanguageModeling(
     tokenizer, mlm=False
 )
 
-
 # A callback class for monitoring GPU memory allocation is defined.
 class MemoryCallback(TrainerCallback):
     def on_step_end(self, args, state, control, **kwargs):
@@ -186,7 +196,6 @@ class MemoryCallback(TrainerCallback):
         # The memory statistics are output to standard out.
         print(f"Step {state.global_step}: Max alloc: {max_memory:.2f} GB")
         print(f"Reserved: {reserved / 1024**3:.2f} GB")
-
 
 # The Trainer object is instantiated with the model, data, and arguments.
 trainer = Trainer(

@@ -96,7 +96,19 @@ To avoid this we are gong to use [`parquet`](https://en.wikipedia.org/wiki/Apach
   PARQUET_OUT_PATH = Path("./data/processed/obligationenrecht_corpus.parquet")
   raw_dataset.to_parquet(PARQUET_OUT_PATH)
   ```
+  Switching to using the `parquet` dataset is as easy as:
+  ```diff
+  raw_dataset = load_dataset(
+  -    "text",
+  -    data_files=str(DATA_DIR / "*.txt"),
+  +    "parquet",
+  +    data_files=str(DATA_DIR / "*.parquet"),
+       split="train",
+       cache_dir=HF_CACHE_DIR
+  )
+  ```
 
+- Once you have created the parquet file under `data/interim/` go ahead and add it to the repository via `git lfs`.
   
 
 > [!NOTE]
