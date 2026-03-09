@@ -15,7 +15,7 @@ def prepare_dataset(
     """
     raw_dataset = load_dataset(
         "text",
-        data_files=str(DATA_DIR / "*.txt"),
+        data_files=str(data_dir / "*.txt"),
         # "parquet",
         # data_files=str(data_dir / "*.parquet"),
         split="train",
