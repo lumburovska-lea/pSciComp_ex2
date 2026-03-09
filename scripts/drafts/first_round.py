@@ -19,7 +19,7 @@ from datasets import load_dataset
 
 # Load Configuration
 # ###
-CONFIG_PATH = Path("config.json")
+CONFIG_PATH = Path("./config/first_run.json")
 with open(CONFIG_PATH, "r") as f:
     config = json.load(f)
 
