@@ -121,7 +121,7 @@ DATA_DIR = Path(os.environ.get("DATA_DIR", data_cfg["data_dir"]))
 # The columnar Parquet dataset is loaded from the specified directory.
 # The format identifier is strictly set to "parquet".
 raw_dataset = load_dataset(
-    "txt",
+    "text",
     data_files=str(DATA_DIR / "*.txt"),
     split="train",
     cache_dir=HF_CACHE_DIR
