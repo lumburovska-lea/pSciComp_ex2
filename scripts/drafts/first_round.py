@@ -37,7 +37,8 @@ HF_CACHE_DIR = os.environ.get("HF_HOME")
 
 # The file path for the configuration schema is defined via environment.
 # A fallback to the local config path is maintained.
-CONFIG_PATH = Path(os.environ.get("CONFIG_FILE", "config/first_run.json"))
+CONFIG_PATH = Path(os.environ.get("CONFIG_FILE_TRAIN",
+                                  "config/first_run.json"))
 
 # The configuration file is opened and parsed into a dictionary.
 with open(CONFIG_PATH, "r") as f:
@@ -120,8 +121,8 @@ DATA_DIR = Path(os.environ.get("DATA_DIR", data_cfg["data_dir"]))
 # The columnar Parquet dataset is loaded from the specified directory.
 # The format identifier is strictly set to "parquet".
 raw_dataset = load_dataset(
-    "parquet",
-    data_files=str(DATA_DIR / "*.parquet"),
+    "txt",
+    data_files=str(DATA_DIR / "*.txt"),
     split="train",
     cache_dir=HF_CACHE_DIR
 )
@@ -131,6 +132,7 @@ cleaned = raw_dataset.filter(
     lambda x: len(x['text'].strip()) > 0
 )
 
+
 # A tokenization function applying sequence truncation is defined.
 def tokenize_fn(example, tokenizer):
     return tokenizer(
@@ -138,6 +140,7 @@ def tokenize_fn(example, tokenizer):
         truncation=True,
         max_length=data_cfg["max_length"],
     )
+
 
 # The tokenization function is mapped across the dataset in batches.
 tokenized_dataset = cleaned.map(
@@ -186,6 +189,7 @@ data_collator = DataCollatorForLanguageModeling(
     tokenizer, mlm=False
 )
 
+
 # A callback class for monitoring GPU memory allocation is defined.
 class MemoryCallback(TrainerCallback):
     def on_step_end(self, args, state, control, **kwargs):
@@ -196,6 +200,7 @@ class MemoryCallback(TrainerCallback):
         # The memory statistics are output to standard out.
         print(f"Step {state.global_step}: Max alloc: {max_memory:.2f} GB")
         print(f"Reserved: {reserved / 1024**3:.2f} GB")
+
 
 # The Trainer object is instantiated with the model, data, and arguments.
 trainer = Trainer(
