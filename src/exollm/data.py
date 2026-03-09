@@ -14,8 +14,10 @@ def prepare_dataset(
     Ingests, filters, and tokenizes columnar data sequences into tensor format.
     """
     raw_dataset = load_dataset(
-        "parquet",
-        data_files=str(data_dir / "*.parquet"),
+        "text",
+        data_files=str(DATA_DIR / "*.txt"),
+        # "parquet",
+        # data_files=str(data_dir / "*.parquet"),
         split="train",
         cache_dir=cache_dir
     )
