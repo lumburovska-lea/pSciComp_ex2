@@ -16,7 +16,8 @@ def main() -> None:
     Orchestrates model initialization, data preparation, and training sequences
     """
     hf_cache_dir = os.environ.get("HF_HOME")
-    config_path = Path(os.environ.get("CONFIG_FILE", "config/first_run.json"))
+    config_path = Path(os.environ.get("CONFIG_FILE_TRAIN",
+                                      "config/first_run.json"))
 
     config = load_config(config_path)
     model_cfg = config["model"]

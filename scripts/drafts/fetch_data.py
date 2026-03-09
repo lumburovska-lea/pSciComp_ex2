@@ -18,7 +18,8 @@ import xml.etree.ElementTree as ET
 # ###
 RAW_DIR = Path(os.environ.get("DATA_RAW_DIR", "./data/raw"))
 PROCESSED_DIR = Path(os.environ.get("DATA_DIR", "./data/interim"))
-CONFIG_FILE = Path(os.environ.get('CONFIG_FILE', "./config/fetch_data.json"))
+CONFIG_FILE = Path(os.environ.get('CONFIG_FILE_FETCH',
+                                  "./config/fetch_data.json"))
 
 if not CONFIG_FILE.exists():
     raise FileNotFoundError(f"Configuration file not found at {CONFIG_FILE}")

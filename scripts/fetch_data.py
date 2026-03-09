@@ -17,7 +17,7 @@ def main() -> None:
     RAW_DIR = Path(os.environ.get("DATA_RAW_DIR", "./data/raw"))
     PROCESSED_DIR = Path(os.environ.get("DATA_DIR",
                                         "./data/interim"))
-    CONFIG_FILE = Path(os.environ.get('CONFIG_FILE',
+    CONFIG_FILE = Path(os.environ.get('CONFIG_FILE_FETCH',
                                       "./config/fetch_data.json"))
 
     config = load_config(config_path=CONFIG_FILE)
