@@ -1,6 +1,6 @@
 # LLM Training Exercise
 
-This is a LLM training exercise written in Python to step through the practical steps required when training an LLM locally or a HPC cluster setup.
+This is a LLM training exercise written in Python to step through the practical steps required when training an LLM locally or on a HPC cluster setup.
 
 What we actually do here, is that we are using [LoRA](https://arxiv.org/abs/2106.09685), QLoRA to be precise, to fine-tune Apertus 8B on the Swiss Code of Obligations.
 
