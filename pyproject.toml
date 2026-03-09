@@ -3,7 +3,7 @@ name = "exollm"
 authors = [
   { name="Your Name", email="your.email@example.com" },
 ]
-description = "QLoRa on Appertus 7B"
+description = "QLoRa on Appertus 8B"
 # Relative path to the README.md file
 readme = "README.md"
 # Pin for an analysis (== or ~= for patching) and minimal for a package (>=)
