@@ -15,7 +15,7 @@ def main() -> None:
     """Executes the data acquisition and transformation pipeline."""
 
     RAW_DIR = Path(os.environ.get("DATA_RAW_DIR", "./data/raw"))
-    PROCESSED_DIR = Path(os.environ.get("DATA_INTERIM_DIR",
+    PROCESSED_DIR = Path(os.environ.get("DATA_DIR",
                                         "./data/interim"))
     CONFIG_FILE = Path(os.environ.get('CONFIG_FILE',
                                       "./config/fetch_data.json"))
