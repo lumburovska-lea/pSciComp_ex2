@@ -1,8 +1,6 @@
-# A first test-run of our project
-
-# Do the imports
-# ###
+import json
 import torch
+from pathlib import Path
 from transformers import (
     AutoTokenizer,
     AutoModelForCausalLM,
@@ -17,145 +15,102 @@ from peft import (
     get_peft_model,
     prepare_model_for_kbit_training,
 )
-from datasets import (
-    load_dataset,
-)
+from datasets import load_dataset
+
+# Load Configuration
+# ###
+CONFIG_PATH = Path("config.json")
+with open(CONFIG_PATH, "r") as f:
+    config = json.load(f)
+
+# Extract configuration blocks
+model_cfg = config["model"]
+quant_cfg = config["quantization"]
+lora_cfg = config["lora"]
+data_cfg = config["data"]
+train_cfg = config["training"]
+
+MODEL_ID = model_cfg["model_id"]
+# Extract the revision SHA
+MODEL_REVISION = model_cfg["revision"]
+
+# Type Mapping
+# Compute dtype is mapped from string to native PyTorch dtype
+dtype_mapping = {
+    "bfloat16": torch.bfloat16,
+    "float16": torch.float16,
+    "float32": torch.float32,
+}
+compute_dtype = dtype_mapping.get(quant_cfg["bnb_4bit_compute_dtype"], torch.bfloat16)
 
 # Perform the 4-bit transformation (the Q part of QLoRA)
 # ###
 
-# What model to use:
-
-# MODEL_ID = "tiiuae/falcon-7b"
-# MODEL_ID = "swiss-ai/Apertus-8B-Instruct-2509"
-MODEL_ID = "swiss-ai/Apertus-8B-2509"
-
-# Load tokenizer
-# TODO: define this in a common location
+# Tokenizer Initialization with Revision
 tokenizer = AutoTokenizer.from_pretrained(
     MODEL_ID,
+    revision=MODEL_REVISION
 )
-# falcon does not have an explicit pad tokenizer
 tokenizer.pad_token = tokenizer.eos_token
 
-# 4-bit quantization
-# TODO: define this in a common config
 bnb_config = BitsAndBytesConfig(
-    load_in_4bit=True,  # quantize to
-    bnb_4bit_quant_type="nf4",
-    bnb_4bit_double_quant=True,
-    bnb_4bit_compute_dtype=torch.bfloat16,  # better for Ampere architecture
+    load_in_4bit=quant_cfg["load_in_4bit"],
+    bnb_4bit_quant_type=quant_cfg["bnb_4bit_quant_type"],
+    bnb_4bit_double_quant=quant_cfg["bnb_4bit_double_quant"],
+    bnb_4bit_compute_dtype=compute_dtype,
 )
 
-# Load original model with quantization
 model = AutoModelForCausalLM.from_pretrained(
     MODEL_ID,
-    device_map="auto",  # spread layers if you have multiple GPU's (sharding)
+    device_map="auto",
     quantization_config=bnb_config,
 )
 
-# # save/load it to disk
-# temp_model_location = f"../../data/interim/q_model_{MODEL_ID}"
-# temp_tk_location = f"../../data/interim/tokenizer_{MODEL_ID}"
-# # save
-# model.save_pretrained(temp_model_location)
-# tokenizer.save_pretrained(temp_tk_location)
-# # load
-# model = AutoModel.from_pretrained(temp_model_location)
-# tokenizer= AutoTokenizer.from_pretrained(temp_tk_location)
-
-
-# preapre model for qlora
 kb_model = prepare_model_for_kbit_training(model)
-print(kb_model)
 
 # LoRA
 # ###
 
-# Define LoRA config
 lora_config = LoraConfig(
-    r=8,  # define the rank of the matrices
-    lora_alpha=32,
-    target_modules=[
-        # # Transformer falcon
-        # "query_key_value",
-        # "dense",
-        # # # Falcon H1 packs Q/K/V/O (use `print(kb_model)` to see FalsonH1Attention 
-        # Apertus 
-        "q_proj",
-        "k_proj",
-        "v_proj",
-        "o_proj"
-    ],
-    lora_dropout=0.05,
-    bias="none",
-    task_type="CAUSAL_LM",
+    r=lora_cfg["r"],
+    lora_alpha=lora_cfg["lora_alpha"],
+    target_modules=lora_cfg["target_modules"],
+    lora_dropout=lora_cfg["lora_dropout"],
+    bias=lora_cfg["bias"],
+    task_type=lora_cfg["task_type"],
 )
 
-# inject the LoRA weights
 kb_model = get_peft_model(kb_model, lora_config)
 
-# Show some details
-print(
-    "Number of trainable parameters: "
-    f"{sum(p.numel() for p in kb_model.parameters() if p.requires_grad)}"
-)
-
-# Training data perparation
+# Training data preparation
 # ###
 
-# TODO: we need to combine this with the data fetching repo
-# load dataset
-DATA_DIR = "./data/interim"
+DATA_DIR = Path(data_cfg["data_dir"])
 
-
-# preprocessing (if needed)
 raw_dataset = load_dataset(
     "text",
-    # TODO: proper Path addition use pathlib
-    data_files=f"{DATA_DIR}/*.txt",
-    split="train"  # single split neede for fine-tuning
+    data_files=str(DATA_DIR / "*.txt"),
+    split="train"
 )
-
-# # minimal cleanup
-# def clean_example(example):
-#     """Performs minimal cleaning tasks per example text.
-#     """
-#     # remove spaces
-#     txt = example['text'].strip()
-#     if txt:
-#         return {"text": txt}
-#     else:
-#         return None
-# 
-# cleaned = raw_dataset.map(clean_example, batched=True)
 
 cleaned = raw_dataset.filter(
     lambda x: len(x['text'].strip()) > 0
 )
 
-
-# tokenize (and truncate to context length)
 def tokenize_fn(example, tokenizer):
-    """
-    """
     return tokenizer(
         example['text'],
         truncation=True,
-        # padding=True,
-        # # to reduce vram needs
-        max_length=512,
-        padding='max_length',
+        max_length=data_cfg["max_length"],
     )
 
 tokenized_dataset = cleaned.map(
     tokenize_fn,
     batched=True,
     remove_columns=['text'],
-    fn_kwargs={"tokenizer": tokenizer},  # pass the tokenizer
+    fn_kwargs={"tokenizer": tokenizer},
 ) 
 
-# Set it to the proper format for torch
 tokenized_dataset.set_format(
     type="torch",
     columns=[
@@ -167,52 +122,38 @@ tokenized_dataset.set_format(
 # Training
 # ###
 
-# where to store the model
-MODEL_OUT_DIR = f"./data/final/qlora_{MODEL_ID}"
+MODEL_OUT_DIR = f"{train_cfg['output_dir_base']}{MODEL_ID.split('/')[-1]}"
 
-# define sensible arguments
 training_args = TrainingArguments(
     output_dir=MODEL_OUT_DIR,
-    # adapt this to make it fit on device
-    per_device_train_batch_size=8,
-    # multiplies the batch size to get effective batch size
-    gradient_accumulation_steps=4,
-    # somewhat arbitrary values for now
-    num_train_epochs=3,
-    learning_rate=1e-4,
-    fp16=True,
-    # use mixed-precision for lora
-    # optim="adamw_torch",
-    optim="paged_adamw_32bit",  # Preventig out of memory with paged optimization
-    logging_steps=10,
-    save_steps=500,
-    save_total_limit=2,
-    # we skip evaluation - add if we split for development
-    eval_strategy="no",
-    dataloader_num_workers=2,
-    # wandb/MLflwo - we do not use here
-    report_to='none',
-    gradient_checkpointing=True,
+    per_device_train_batch_size=train_cfg["per_device_train_batch_size"],
+    gradient_accumulation_steps=train_cfg["gradient_accumulation_steps"],
+    num_train_epochs=train_cfg["num_train_epochs"],
+    learning_rate=train_cfg["learning_rate"],
+    bf16=train_cfg["bf16"],
+    optim=train_cfg["optim"],
+    logging_steps=train_cfg["logging_steps"],
+    save_steps=train_cfg["save_steps"],
+    save_total_limit=train_cfg["save_total_limit"],
+    eval_strategy=train_cfg["eval_strategy"],
+    dataloader_num_workers=train_cfg["dataloader_num_workers"],
+    report_to=train_cfg["report_to"],
+    gradient_checkpointing=train_cfg["gradient_checkpointing"],
+    seed=train_cfg["seed"],
+    data_seed=train_cfg["data_seed"],
 )
 
 data_collator = DataCollatorForLanguageModeling(
-    # mlm=False since predicting text tokens not masked lm
     tokenizer, mlm=False
 )
+
 class MemoryCallback(TrainerCallback):
     def on_step_end(self, args, state, control, **kwargs):
         max_memory = torch.cuda.max_memory_allocated() / 1024**3
-        reserved = torch.cuda.memory_reserved()    # Reserved by PyTorch's allocator
+        reserved = torch.cuda.memory_reserved()
         print(f"Step {state.global_step}: Max allocated memory: {max_memory:.2f} GB")
         print(f"Reserved: {reserved / 1024**3:.2f} GB")
 
-    def on_evaluate(self, args, state, control, **kwargs):
-        max_memory = torch.cuda.max_memory_allocated() / 1024**3
-        reserved = torch.cuda.memory_reserved()    # Reserved by PyTorch's allocator
-        print(f"Step {state.global_step}: Max allocated memory: {max_memory:.2f} GB")
-        print(f"Reserved: {reserved / 1024**3:.2f} GB")
-                            
-# Instantiate training object
 trainer = Trainer(
     model=kb_model,
     train_dataset=tokenized_dataset,
@@ -221,15 +162,8 @@ trainer = Trainer(
     callbacks=[MemoryCallback(),],
 )
 
-# clean cache 
 torch.cuda.empty_cache()
-# Launch training
-print("Starting training...")
 trainer.train()
 
-# # Save the adapter (not the full model, just the LoRA weights)
 trainer.model.save_pretrained(f"{MODEL_OUT_DIR}/final_adapter")
 tokenizer.save_pretrained(f"{MODEL_OUT_DIR}/final_adapter")
-
-# launch training (save the adapter)
-
