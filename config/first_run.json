@@ -23,7 +23,7 @@
     "task_type": "CAUSAL_LM"
   },
   "data": {
-    "data_dir": "./data/interim",
+    "parquet_path": "./data/processed/obligationenrecht_corpus.parquet",
     "max_length": 512
   },
   "training": {
